@@ -15,7 +15,7 @@ def run_cmd(cmd):
 
 # 1. Download Video & Ekstrak Audio
 print("--> Mengunduh video...")
-run_cmd(f'yt-dlp --cookies cookies.txt --extractor-args "youtube:player_client=android,web" -f "bestvideo[height<=1080]+bestaudio/best[height<=1080]" --merge-output-format mp4 -o "source.mp4" "{VIDEO_URL}"')
+run_cmd(f'yt-dlp --cookies cookies.txt --extractor-args "youtube:player_client=web,ios" -f "bv*[height<=1080]+ba/b[height<=1080]/best" --merge-output-format mp4 -o "source.mp4" "{VIDEO_URL}"')
 run_cmd('ffmpeg -i source.mp4 -vn -ar 16000 -ac 1 -ab 64k audio.mp3 -y')
 
 # 2. Transkripsi dengan Groq Whisper (Word-Level Timestamps)
