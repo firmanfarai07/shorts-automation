@@ -1,0 +1,48 @@
+name: Generate Shorts
+
+on:
+  repository_dispatch:
+    types: [process_video]
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'URL Video YouTube'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Prepare YouTube Cookies
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: echo "$YT_COOKIES" > cookies.txt
+
+      - name: Execute Pipeline
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VIDEO_URL: ${{ github.event.client_payload.video_url || inputs.video_url }}
+        run: python main_process.py
+
+      - name: Upload Output Artifact (Bisa Diunduh Manual)
+        uses: actions/upload-artifact@v4
+        with:
+          name: shorts-result
+          path: output_short.mp4
