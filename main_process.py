@@ -13,16 +13,19 @@ VIDEO_URL = os.environ.get("VIDEO_URL")
 def run_cmd(cmd):
     subprocess.run(cmd, shell=True, check=True)
 
-# 1. Download Video & Ekstrak Audio
-print("--> Mengunduh video...")
-# Gunakan client ios & android_creator (Bypass bot detection tanpa perlu cookies)
+# 1. Bersihkan URL & Download Video (Bypass Anti-Bot via TV Embedded Client)
+print("--> Membersihkan URL dan mengunduh video...")
+clean_url = VIDEO_URL.split("?")[0].split("&")[0]
+
 download_cmd = (
     f'yt-dlp '
-    f'--extractor-args "youtube:player_client=ios,android_creator,mweb" '
-    f'-f "ba/b" -x --audio-format mp3 -o "audio.mp3" "{VIDEO_URL}" && '
+    f'--extractor-args "youtube:player_client=tv_embedded,web_embedded" '
+    f'--no-check-certificates '
+    f'-f "ba/b" -x --audio-format mp3 -o "audio.mp3" "{clean_url}" && '
     f'yt-dlp '
-    f'--extractor-args "youtube:player_client=ios,android_creator,mweb" '
-    f'-f "bv*[height<=1080]+ba/b[height<=1080]/best" --merge-output-format mp4 -o "source.mp4" "{VIDEO_URL}"'
+    f'--extractor-args "youtube:player_client=tv_embedded,web_embedded" '
+    f'--no-check-certificates '
+    f'-f "bv*[height<=1080]+ba/b[height<=1080]/best" --merge-output-format mp4 -o "source.mp4" "{clean_url}"'
 )
 run_cmd(download_cmd)
 
