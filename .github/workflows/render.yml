@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       gdrive_file_id:
-        description: 'Google Drive File ID'
+        description: 'Google Drive File ID atau Link URL'
         required: true
 
 jobs:
@@ -21,22 +21,23 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install System Dependencies
+      - name: Install System Dependencies (FFmpeg & OpenCV reqs)
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libsm6 libxext6 libgl1
 
-      - name: Install Dependencies
+      - name: Install Python Dependencies
         run: pip install -r requirements.txt
 
       - name: Execute Pipeline
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Menangkap input payload dari n8n ATAU dari form manual GitHub
           GDRIVE_FILE_ID: ${{ github.event.client_payload.gdrive_file_id || inputs.gdrive_file_id }}
         run: python main_process.py
 
-      - name: Upload Output Artifact
+      - name: Upload Output Artifact (Video Hasil)
         uses: actions/upload-artifact@v4
         with:
           name: shorts-result
