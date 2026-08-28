@@ -60,21 +60,50 @@ with open("audio.mp3", "rb") as f:
 transcript_data = res.json()
 
 # ==========================================
-# 3. MENCARI HOOK TERBAIK (GEMINI)
+# 3. MENCARI HOOK TERBAIK (DENGAN AUTO FALLBACK)
 # ==========================================
 print("--> Menganalisis highlight video via Gemini...")
 words_data = transcript_data.get('words', transcript_data.get('segments', []))
-prompt = f"""
+
+# Ambil durasi akhir dari transkrip
+max_audio_duration = 35.0
+if words_data:
+    max_audio_duration = words_data[-1].get('end', 35.0)
+
+start_sec = 0.0
+end_sec = max_audio_duration
+
+# Jika video aslinya sudah pendek (<= 60 detik), langsung pakai seluruh video
+if max_audio_duration <= 60.0:
+    print(f"--> Video sudah berdurasi pendek ({max_audio_duration:.1f}s), menggunakan full durasi.")
+else:
+    try:
+        prompt = f"""
 Berikut transkrip video ber-timestamp:
-{json.dumps(words_data[:400])}
+{json.dumps(words_data[:300])}
 
-Pilih SATU segmen paling menarik/hook terbaik berdurasi 30 - 50 detik.
-Format response HANYA JSON: {{"start": <float_detik_mulai>, "end": <float_detik_selesai>}}
+Pilih SATU segmen paling menarik/hook terbaik berdurasi antara 30 sampai 50 detik.
+Format response WAJIB HANYA JSON: {{"start": <float_detik_mulai>, "end": <float_detik_selesai>}}
 """
-
-gemini_res = requests.post(
-    f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_API_KEY}",
-    json={"contents": [{"parts": [{"text": prompt}]}]}
+        gemini_res = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_API_KEY}",
+            headers={"Content-Type": "application/json"},
+            json={"contents": [{"parts": [{"text": prompt}]}]}
+        )
+        res_json = gemini_res.json()
+        
+        if "candidates" in res_json:
+            clean_json_str = res_json["candidates"][0]["content"]["parts"][0]["text"].strip().replace("```json", "").replace("```", "")
+            clip_meta = json.loads(clean_json_str)
+            start_sec = float(clip_meta["start"])
+            end_sec = float(clip_meta["end"])
+            print(f"--> Hook terpilih dari Gemini: {start_sec}s - {end_sec}s")
+        else:
+            print(f"Peringatan Gemini API: {res_json}. Menggunakan potongan default 0 - 50 detik.")
+            end_sec = min(50.0, max_audio_duration)
+    except Exception as err:
+        print(f"Peringatan saat analisis AI: {err}. Menggunakan durasi default.")
+        end_sec = min(50.0, max_audio_duration)
 )
 # Membersihkan format markdown bawaan AI
 clean_json_str = gemini_res.json()["candidates"][0]["content"]["parts"][0]["text"].strip().replace("```json", "").replace("```", "")
