@@ -1,3 +1,2 @@
 gdown
 requests
-opencv-python-headless
