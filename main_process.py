@@ -14,10 +14,13 @@ GDRIVE_FILE_ID = os.environ.get("GDRIVE_FILE_ID")
 def run_cmd(cmd):
     subprocess.run(cmd, shell=True, check=True)
 
-# 1. Unduh Video dari Google Drive menggunakan gdown
+# 1. Bersihkan File ID & Unduh Video dari Google Drive
 print("--> Mengunduh video dari Google Drive...")
-gdrive_url = f"https://drive.google.com/uc?id={GDRIVE_FILE_ID}"
-gdown.download(gdrive_url, "source.mp4", quiet=False)
+# Membersihkan karakter = dan spasi yang tidak sengaja terbawa dari n8n
+clean_file_id = GDRIVE_FILE_ID.replace("=", "").strip()
+
+# Unduh langsung menggunakan fungsi resmi gdown id
+gdown.download(id=clean_file_id, output="source.mp4", quiet=False, fuzzy=True)
 
 # Ekstrak Audio untuk Transkripsi
 run_cmd('ffmpeg -i source.mp4 -vn -ar 16000 -ac 1 -ab 64k audio.mp3 -y')
