@@ -1,4 +1,3 @@
 gdown
 requests
 opencv-python-headless
-mediapipe
