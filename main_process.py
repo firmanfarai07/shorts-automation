@@ -3,7 +3,6 @@ import sys
 import json
 import subprocess
 import cv2
-import mediapipe as mp
 import requests
 import gdown
 import re
@@ -106,15 +105,16 @@ print(f"--> Memotong klip: {start_sec}s - {end_sec}s")
 run_cmd(f'ffmpeg -ss {start_sec} -to {end_sec} -i source.mp4 -c copy clip.mp4 -y')
 
 # ==========================================
-# 5. SMART FACE TRACKING (MEDIAPIPE)
+# 5. SMART FACE TRACKING (OPENCV BUILT-IN)
 # ==========================================
-print("--> Menghitung koordinat posisi wajah untuk potrait 9:16...")
+print("--> Menghitung koordinat posisi wajah untuk portrait 9:16...")
 cap = cv2.VideoCapture("clip.mp4")
 width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 target_w = int(height * (9 / 16))
 
-mp_face = mp.solutions.face_detection.FaceDetection(min_detection_confidence=0.5)
+# Menggunakan model face detection bawaan OpenCV
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
 x_centers, f_idx = [], 0
 
 while cap.isOpened():
@@ -125,17 +125,19 @@ while cap.isOpened():
     if f_idx % 10 != 0: 
         continue
     
-    rgb = cv2.cvtColor(cv2.resize(frame, (640, 360)), cv2.COLOR_BGR2RGB)
-    out = mp_face.process(rgb)
-    if out.detections:
-        for d in out.detections:
-            box = d.location_data.relative_bounding_box
-            x_centers.append((box.xmin + box.width / 2) * width)
-            break
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(50, 50))
+    if len(faces) > 0:
+        # Ambil wajah dengan ukuran terbesar
+        largest_face = max(faces, key=lambda item: item[2] * item[3])
+        fx, fy, fw, fh = largest_face
+        x_centers.append(fx + fw / 2)
+
 cap.release()
 
 avg_x = sum(x_centers) / len(x_centers) if x_centers else width / 2
 crop_x = int(max(0, min(avg_x - (target_w / 2), width - target_w)))
+print(f"--> Titik fokus crop X: {crop_x}")
 
 # ==========================================
 # 6. BUAT SUBTITLE DINAMIS (.ASS)
@@ -176,4 +178,4 @@ with open("subtitles.ass", "w", encoding="utf-8") as f:
 # ==========================================
 print("--> Merender output video final 9:16...")
 run_cmd(f'ffmpeg -i clip.mp4 -vf "crop={target_w}:{height}:{crop_x}:0,ass=subtitles.ass" -c:v libx264 -preset fast -c:a aac -b:a 192k output_short.mp4 -y')
-print("SELESAI: output_short.mp4 berhasil dibuat.")
+print("✅ SELESAI: output_short.mp4 berhasil dibuat.")
