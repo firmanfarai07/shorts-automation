@@ -2,7 +2,6 @@ import os
 import sys
 import json
 import subprocess
-import cv2
 import requests
 import gdown
 import re
@@ -69,7 +68,7 @@ start_sec = 0.0
 end_sec = max_audio_duration
 
 if max_audio_duration <= 60.0:
-    print(f"--> Video sudah berdurasi pendek ({max_audio_duration:.1f}s), memproses full durasi.")
+    print(f"--> Video berdurasi {max_audio_duration:.1f}s, memproses full durasi.")
 else:
     try:
         prompt = f"""
@@ -105,39 +104,17 @@ print(f"--> Memotong klip: {start_sec}s - {end_sec}s")
 run_cmd(f'ffmpeg -ss {start_sec} -to {end_sec} -i source.mp4 -c copy clip.mp4 -y')
 
 # ==========================================
-# 5. SMART FACE TRACKING (OPENCV BUILT-IN)
+# 5. DETEKSI RESOLUSI & HITUNG CROP 9:16 (TANPA OPENCV)
 # ==========================================
-print("--> Menghitung koordinat posisi wajah untuk portrait 9:16...")
-cap = cv2.VideoCapture("clip.mp4")
-width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+print("--> Menghitung dimensi video untuk portrait 9:16...")
+probe_cmd = "ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 clip.mp4"
+dims = subprocess.check_output(probe_cmd, shell=True).decode('utf-8').strip().split('x')
+width = int(dims[0])
+height = int(dims[1])
+
 target_w = int(height * (9 / 16))
-
-# Menggunakan model face detection bawaan OpenCV
-face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-x_centers, f_idx = [], 0
-
-while cap.isOpened():
-    ret, frame = cap.read()
-    if not ret: 
-        break
-    f_idx += 1
-    if f_idx % 10 != 0: 
-        continue
-    
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(50, 50))
-    if len(faces) > 0:
-        # Ambil wajah dengan ukuran terbesar
-        largest_face = max(faces, key=lambda item: item[2] * item[3])
-        fx, fy, fw, fh = largest_face
-        x_centers.append(fx + fw / 2)
-
-cap.release()
-
-avg_x = sum(x_centers) / len(x_centers) if x_centers else width / 2
-crop_x = int(max(0, min(avg_x - (target_w / 2), width - target_w)))
-print(f"--> Titik fokus crop X: {crop_x}")
+crop_x = int((width - target_w) / 2)  # Ambil tengah secara presisi
+print(f"--> Dimensi asli: {width}x{height} | Target Crop 9:16: {target_w}x{height} di X={crop_x}")
 
 # ==========================================
 # 6. BUAT SUBTITLE DINAMIS (.ASS)
